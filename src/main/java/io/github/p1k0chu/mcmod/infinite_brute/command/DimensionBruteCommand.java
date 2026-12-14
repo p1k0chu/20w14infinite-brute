@@ -21,6 +21,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.OverworldGeneratorSettings;
+import net.minecraft.world.level.levelgen.feature.StructureFeature;
+import net.minecraft.world.level.levelgen.structure.StructureFeatureIO;
 
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -30,7 +32,9 @@ public final class DimensionBruteCommand {
             "Try again, it'll start over. If it fails anyway, maybe change the passphrase length.");
     private static final Component BLOCK_IS_NOT_FINDABLE = new TextComponent("Sorry, this command is not capable of finding this block, try another.");
     private static final Component CAN_ONLY_FIND_VANILLA_BIOME = new TextComponent("Sorry, this command can only find vanilla biomes.");
+    private static final Component CAN_ONLY_FIND_VANILLA_STRUCTURE = new TextComponent("Sorry, this command can only find vanilla structures.");
     private static final Component UNKNOWN_BIOME_SAD_FACE = new TextComponent("Unknown biome :<");
+    private static final Component UNKNOWN_STRUCTURE_SAD_FACE = new TextComponent("Unknown structure :<");
     private static final Component DIMENSION_BRUTE_RESET = new TextComponent("Dimension iterator was reset.");
 
     private static int passphraseLength = 3;
@@ -70,9 +74,8 @@ public final class DimensionBruteCommand {
                                                         .suggests(((context, builder) -> SharedSuggestionProvider.suggestResource(Registry.BIOME.keySet(), builder)))
                                                         .executes(context -> {
                                                             ResourceLocation identifier = ResourceLocationArgument.getId(context, "biome");
-                                                            Optional<Component> validationError = validateBiomeIdentifier(identifier);
-                                                            if (validationError.isPresent()) {
-                                                                context.getSource().sendFailure(validationError.get());
+                                                            if (!identifier.getNamespace().equals("minecraft")) {
+                                                                context.getSource().sendFailure(CAN_ONLY_FIND_VANILLA_BIOME);
                                                                 return 1;
                                                             }
                                                             Biome biome = Registry.BIOME.get(identifier);
@@ -86,6 +89,33 @@ public final class DimensionBruteCommand {
                                                                 return 0;
                                                             } else {
                                                                 context.getSource().sendFailure(COMMAND_FAILED_COMPONENT);
+                                                                return 1;
+                                                            }
+                                                        })
+                                        )
+                        )
+                        .then(
+                                Commands.literal("structure")
+                                        .then(
+                                                Commands.argument("structure", ResourceLocationArgument.id())
+                                                        .suggests((ctx, builder) -> SharedSuggestionProvider.suggestResource(Registry.STRUCTURE_FEATURE.keySet(), builder))
+                                                        .executes(ctx -> {
+                                                            ResourceLocation identifier = ResourceLocationArgument.getId(ctx, "structure");
+                                                            if (!identifier.getNamespace().equals("minecraft")) {
+                                                                ctx.getSource().sendFailure(CAN_ONLY_FIND_VANILLA_STRUCTURE);
+                                                                return 1;
+                                                            }
+                                                            StructureFeature<?> structure = Registry.STRUCTURE_FEATURE.get(identifier);
+                                                            if (structure == null) {
+                                                                ctx.getSource().sendFailure(UNKNOWN_STRUCTURE_SAD_FACE);
+                                                                return 1;
+                                                            }
+                                                            Optional<String> passphrase = getDimensionBrute(ctx.getSource().getLevel()).findStructure(structure);
+                                                            if (passphrase.isPresent()) {
+                                                                giveBook(ctx.getSource(), structure.getFeatureName(), passphrase.get());
+                                                                return 0;
+                                                            } else {
+                                                                ctx.getSource().sendFailure(COMMAND_FAILED_COMPONENT);
                                                                 return 1;
                                                             }
                                                         })
@@ -126,13 +156,6 @@ public final class DimensionBruteCommand {
             dimensionBrute = new DimensionBrute(passphraseLength, level);
         }
         return dimensionBrute;
-    }
-
-    private static Optional<Component> validateBiomeIdentifier(ResourceLocation identifier) {
-        if (!identifier.getNamespace().equals("minecraft")) {
-            return Optional.of(CAN_ONLY_FIND_VANILLA_BIOME);
-        }
-        return Optional.empty();
     }
 
     private static boolean isBlockFindable(BlockInput block) {

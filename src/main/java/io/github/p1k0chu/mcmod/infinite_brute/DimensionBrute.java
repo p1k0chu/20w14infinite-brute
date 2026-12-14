@@ -14,6 +14,7 @@ import net.minecraft.world.level.dimension.DimHash;
 import net.minecraft.world.level.dimension.Dimension;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.levelgen.ChunkGeneratorSettings;
+import net.minecraft.world.level.levelgen.feature.StructureFeature;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -58,6 +59,16 @@ public final class DimensionBrute {
         while(dimensionIterator.hasNext()) {
             Dimension dimension = dimensionIterator.next();
             if (dimension.getKnownBiomes().anyMatch(biome::equals)) {
+                return Optional.of(DimHash.getLastPasshphrase());
+            }
+        }
+        return Optional.empty();
+    }
+
+    public Optional<String> findStructure(StructureFeature<?> structureFeature) {
+        while(dimensionIterator.hasNext()) {
+            Dimension dimension = dimensionIterator.next();
+            if (dimension.getKnownBiomes().anyMatch(biome -> biome.getStructureConfiguration(structureFeature) != null)) {
                 return Optional.of(DimHash.getLastPasshphrase());
             }
         }
